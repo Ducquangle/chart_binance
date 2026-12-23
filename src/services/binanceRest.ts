@@ -34,7 +34,7 @@ export interface KlineSnapshot {
 /** [openTime, open, high, low, close, volume, closeTime, ...] */
 type RawKline = [number, string, string, string, string, string, number, ...unknown[]];
 
-function countDecimals(value: string): number {
+export function countDecimals(value: string): number {
   return (value.split('.')[1] ?? '').replace(/0+$/, '').length;
 }
 
@@ -58,12 +58,12 @@ export function parseKlines(rows: RawKline[]): KlineSnapshot {
   return { candles, pricePrecision };
 }
 
-async function requestHost(url: string, signal: AbortSignal): Promise<KlineSnapshot> {
+async function requestHost(url: string, signal: AbortSignal): Promise<unknown> {
   const response = await fetch(url, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
   });
 
-  if (response.ok) return parseKlines((await response.json()) as RawKline[]);
+  if (response.ok) return response.json();
 
   if (response.status === 429 || response.status === 418) {
     throw new BinanceError('rate-limit', 'Binance đang giới hạn tần suất truy cập. Ứng dụng sẽ thử lại sau 1 phút.');
@@ -75,19 +75,11 @@ async function requestHost(url: string, signal: AbortSignal): Promise<KlineSnaps
   throw new BinanceError('network', `Binance trả về lỗi HTTP ${response.status}.`);
 }
 
-export async function fetchKlines(
-  symbol: string,
-  interval: Interval,
-  limit: number,
-  signal: AbortSignal,
-  endTime?: number,
-): Promise<KlineSnapshot> {
-  const query = new URLSearchParams({ symbol, interval, limit: String(limit) });
-  if (endTime !== undefined) query.set('endTime', String(endTime));
-
+/** Gọi API công khai, lần lượt thử từng host. */
+export async function requestJson(path: string, signal: AbortSignal): Promise<unknown> {
   for (const host of REST_HOSTS) {
     try {
-      return await requestHost(`${host}/api/v3/klines?${query}`, signal);
+      return await requestHost(`${host}${path}`, signal);
     } catch (error) {
       if (signal.aborted) throw error;
       // Đổi host không giải quyết được hai lỗi này.
@@ -99,6 +91,18 @@ export async function fetchKlines(
     'network',
     'Không kết nối được tới Binance. Hãy kiểm tra mạng, VPN hoặc tiện ích chặn quảng cáo.',
   );
+}
+
+export async function fetchKlines(
+  symbol: string,
+  interval: Interval,
+  limit: number,
+  signal: AbortSignal,
+  endTime?: number,
+): Promise<KlineSnapshot> {
+  const query = new URLSearchParams({ symbol, interval, limit: String(limit) });
+  if (endTime !== undefined) query.set('endTime', String(endTime));
+  return parseKlines((await requestJson(`/api/v3/klines?${query}`, signal)) as RawKline[]);
 }
 
 const MAX_LIMIT = 1000;

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { INTERVALS, INTERVAL_SPECS } from '../config/intervals';
 import type { Interval } from '../types/market';
+import { TopCoinPicker } from './TopCoinPicker';
 
 const POPULAR_SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'];
 const SWING_WINDOWS = [3, 5, 8, 10];
@@ -44,7 +45,7 @@ export function Toolbar({
   }
 
   return (
-    <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-panel px-4 py-2">
+    <header className="relative flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-panel px-4 py-2">
       <div className="flex flex-wrap" role="group" aria-label="Cặp coin">
         {POPULAR_SYMBOLS.map((item) => (
           <button
@@ -59,6 +60,8 @@ export function Toolbar({
           </button>
         ))}
       </div>
+
+      <TopCoinPicker symbol={symbol} onSelect={onSymbolChange} />
 
       <form onSubmit={submit} className="flex">
         <input

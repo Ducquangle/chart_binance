@@ -32,6 +32,7 @@ npm run preview   # xem thử bản production
 | `src/analysis/` | Thuật toán phân tích, TypeScript thuần, có kiểm thử |
 | `src/config/intervals.ts` | Cấu hình từng khung thời gian |
 | `src/hooks/useKlines.ts` | Ghép lịch sử REST với luồng WebSocket thành một danh sách nến |
+| `src/services/topCoins.ts` | Danh sách 50 coin giao dịch nhiều nhất 24 giờ (cặp USDT). Mã đuôi "B" bị coi là cổ phiếu token hóa; coin thật có đuôi này phải thêm vào `COINS_ENDING_IN_B` |
 | `src/components/` | Thanh công cụ, biểu đồ, bảng phân tích |
 | `research/` | Script backtest và hiệu chỉnh nón trên dữ liệu Binance thật |
 | `e2e/` | Kịch bản kiểm thử trên trình duyệt (không bắt buộc) |
@@ -92,6 +93,7 @@ Cần Python và Playwright (`pip install playwright && playwright install chrom
 npx vite --port 5199 --strictPort
 python3 e2e/live.py e2e/output    # dữ liệu Binance thật, gồm các ca mất mạng
 python3 e2e/mock.py e2e/output    # dữ liệu giả lập: sideway, sang nến mới, hụt nến
+python3 e2e/topcoins.py e2e/output # danh sách top coin trên máy tính, máy tính bảng, điện thoại
 python3 e2e/retry.py              # tải lịch sử dài lỗi rồi tự thử lại
 ```
 
