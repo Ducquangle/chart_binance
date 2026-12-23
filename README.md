@@ -22,7 +22,7 @@ npm run preview   # xem thử bản production
 
 - **Vercel, Netlify, Cloudflare Pages:** kết nối repo Git, đặt lệnh build là `npm run build` và thư mục xuất là `dist`.
 - **Netlify Drop:** chạy `npm run build` rồi kéo thả thư mục `dist` vào <https://app.netlify.com/drop>.
-- **GitHub Pages:** đẩy nội dung `dist` lên nhánh Pages. Đường dẫn đã là tương đối nên không cần cấu hình thêm.
+- **GitHub Pages (đang dùng):** mỗi lần đẩy code lên nhánh `main`, `.github/workflows/deploy.yml` tự chạy kiểm thử, build và cập nhật <https://ducquangle.github.io/chart_binance/>.
 
 ## Cấu trúc mã nguồn
 
