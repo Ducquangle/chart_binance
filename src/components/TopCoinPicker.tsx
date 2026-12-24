@@ -58,7 +58,7 @@ export function TopCoinPicker({ symbol, onSelect }: TopCoinPickerProps) {
           id="top-coins"
           role="region"
           aria-label="Danh sách top coin"
-          className="absolute inset-x-4 top-full z-20 mt-1 flex max-h-[65dvh] max-w-md flex-col rounded border border-line bg-panel shadow-xl shadow-black/50 lg:right-auto lg:left-0 lg:w-96"
+          className="absolute inset-x-4 top-full z-20 mt-1 flex max-h-[60dvh] max-w-md flex-col rounded border border-line bg-panel shadow-xl shadow-black/50 lg:right-auto lg:left-0 lg:w-96"
         >
           <p className="border-b border-line px-3 py-2 text-xs text-muted">
             Giao dịch nhiều nhất trên Binance Spot trong 24 giờ, không gồm stablecoin và cổ phiếu token hóa

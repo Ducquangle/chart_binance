@@ -1,16 +1,8 @@
+import { isCoin } from '../config/coins';
 import { countDecimals, requestJson } from './binanceRest';
 
 const QUOTE = 'USDT';
 const TOP_COUNT = 50;
-
-/** Tiền pháp định và stablecoin mà tên không chứa "USD". */
-const FIAT_LIKE = new Set(['U', 'DAI', 'EUR', 'EURI', 'AEUR']);
-
-/**
- * Binance đặt tên cổ phiếu token hóa là mã cổ phiếu + "B" (NVDAB, TSLAB) và API không có trường
- * nào ghi loại tài sản. Vì vậy mọi mã đuôi "B" đều bị loại, trừ các coin thật dưới đây.
- */
-const COINS_ENDING_IN_B = new Set(['BNB', 'ARB', 'SHIB', 'TRB', 'CKB', 'DGB', 'BB', 'YB']);
 
 export interface TopCoin {
   symbol: string;
@@ -28,11 +20,6 @@ export interface RawTicker {
   openPrice: string;
   lastPrice: string;
   quoteVolume: string;
-}
-
-function isCoin(base: string): boolean {
-  if (base.includes('USD') || FIAT_LIKE.has(base)) return false;
-  return !base.endsWith('B') || COINS_ENDING_IN_B.has(base);
 }
 
 /** Các coin giao dịch với USDT nhiều nhất trong 24 giờ, nhiều nhất đứng đầu. */

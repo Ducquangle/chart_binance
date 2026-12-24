@@ -31,11 +31,17 @@ npm run preview   # xem thử bản production
 | `src/services/` | Gọi REST và WebSocket của Binance, không biết gì về giao diện |
 | `src/analysis/` | Thuật toán phân tích, TypeScript thuần, có kiểm thử |
 | `src/config/intervals.ts` | Cấu hình từng khung thời gian |
+| `src/analysis/longTerm.ts` | Trung bình 40 tuần và kết quả mua rồi giữ, dùng chung cho app và `research/` |
 | `src/hooks/useKlines.ts` | Ghép lịch sử REST với luồng WebSocket thành một danh sách nến |
-| `src/services/topCoins.ts` | Danh sách 50 coin giao dịch nhiều nhất 24 giờ (cặp USDT). Mã đuôi "B" bị coi là cổ phiếu token hóa; coin thật có đuôi này phải thêm vào `COINS_ENDING_IN_B` |
+| `src/services/topCoins.ts` | Danh sách 50 coin giao dịch nhiều nhất 24 giờ (cặp USDT). Mã đuôi "B" bị coi là cổ phiếu token hóa; coin thật có đuôi này phải thêm vào `COINS_ENDING_IN_B` trong `src/config/coins.ts` |
 | `src/components/` | Thanh công cụ, biểu đồ, bảng phân tích |
 | `research/` | Script backtest và hiệu chỉnh nón trên dữ liệu Binance thật |
 | `e2e/` | Kịch bản kiểm thử trên trình duyệt (không bắt buộc) |
+
+## Hai chế độ
+
+- **Ngắn hạn:** mọi khung thời gian, dự đoán hướng và gợi ý giá vào lệnh cả hai chiều mua/bán.
+- **Spot dài hạn:** khung 1d, 1 tuần, 1 tháng, dành cho người mua rồi giữ. Không có lệnh bán khống và không dự đoán hướng. Thay vào đó là xu hướng theo trung bình 40 tuần, kết quả nếu trước đây mua rồi giữ 1, 2, 4 năm (mua một lần hoặc mua đều mỗi tuần), và khoảng cách tới đỉnh cao nhất.
 
 ## Khung thời gian
 
@@ -76,6 +82,20 @@ node research/calibrate.ts    # tính lại hệ số nón
 node research/long-horizon.ts # kiểm tra nón ở khung tuần và tháng
 ```
 
+### Giữ dài hạn: số liệu nói gì
+
+Đo trên nến tuần của 597 coin có cặp USDT, gồm 202 coin đã ngừng giao dịch (`node research/long-term.ts`, tháng 12/2026):
+
+| | Giữ 1 năm có lãi | Mức giữa | Giữ 4 năm có lãi | Mức giữa |
+| --- | --- | --- | --- | --- |
+| BTC | 63% | +36% | 100% | +256% |
+| ETH | 52% | +5% | 87% | +455% |
+| 566 coin khác (386 coin với 4 năm) | 28% | -44% | 19% | -80% |
+
+- **Mua đều mỗi tuần** làm lần tệ nhất đỡ tệ hơn, đổi lại mức lãi giữa thấp hơn với BTC và ETH.
+- **Trung bình 40 tuần** (giữ khi tuần đóng trên, đứng ngoài khi đóng dưới): vốn sụt ít hơn giữ nguyên ở mọi độ dài đã thử, từ 20 đến 60 tuần. Lời hơn thì không chắc: ETH với 50 và 60 tuần kém hơn giữ nguyên, và chỉ 17% số coin khác có lãi khi theo quy tắc.
+- Các khoảng giữ chồng lên nhau và BTC, ETH chỉ trải qua vài chu kỳ, nên đây không phải xác suất cho tương lai.
+
 Các script này cần Node.js 22.18 trở lên để chạy thẳng TypeScript.
 
 ## Khi mất kết nối
@@ -94,6 +114,7 @@ npx vite --port 5199 --strictPort
 python3 e2e/live.py e2e/output    # dữ liệu Binance thật, gồm các ca mất mạng
 python3 e2e/mock.py e2e/output    # dữ liệu giả lập: sideway, sang nến mới, hụt nến
 python3 e2e/topcoins.py e2e/output # danh sách top coin trên máy tính, máy tính bảng, điện thoại
+python3 e2e/longterm.py e2e/output # chế độ Spot dài hạn
 python3 e2e/retry.py              # tải lịch sử dài lỗi rồi tự thử lại
 ```
 

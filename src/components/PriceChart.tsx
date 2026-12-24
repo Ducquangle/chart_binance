@@ -19,6 +19,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import { useEffect, useRef, useState } from 'react';
+import { AVERAGE_WEEKS, type AveragePoint } from '../analysis/longTerm';
 import type { MarketAnalysis, SwingPoint } from '../analysis/marketStructure';
 import type { ConePoint } from '../analysis/volatilityCone';
 import { INTERVAL_SPECS, advanceTime } from '../config/intervals';
@@ -35,6 +36,7 @@ const COLORS = {
   down: '#f6465d',
   upVolume: 'rgba(14, 203, 129, 0.45)',
   downVolume: 'rgba(246, 70, 93, 0.45)',
+  average: '#f0b90b',
 };
 
 const INITIAL_VISIBLE_BARS = 120;
@@ -55,6 +57,10 @@ interface PriceChartProps {
   cone: ConePoint[] | null;
   interval: Interval;
   pricePrecision: number;
+  /** Đường trung bình dài hạn theo tuần; rỗng thì không vẽ. */
+  average: AveragePoint[];
+  /** Đường dự đoán hướng chỉ dành cho ngắn hạn. */
+  showForecast: boolean;
 }
 
 interface ChartHandles {
@@ -64,6 +70,7 @@ interface ChartHandles {
   cone: ISeriesApi<'Custom', Time, ConeData | CustomSeriesWhitespaceData<Time>, CustomSeriesOptions>;
   bullish: ISeriesApi<'Line'>;
   bearish: ISeriesApi<'Line'>;
+  average: ISeriesApi<'Line'>;
   markers: ISeriesMarkersPluginApi<Time>;
   resistance: IPriceLine | null;
   support: IPriceLine | null;
@@ -84,7 +91,15 @@ function toMarker(swing: SwingPoint, time: UTCTimestamp): SeriesMarker<Time> {
   };
 }
 
-export function PriceChart({ candles, analysis, cone, interval, pricePrecision }: PriceChartProps) {
+export function PriceChart({
+  candles,
+  analysis,
+  cone,
+  interval,
+  pricePrecision,
+  average,
+  showForecast,
+}: PriceChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const handlesRef = useRef<ChartHandles | null>(null);
   const levelsRef = useRef<number[]>([]);
@@ -165,6 +180,13 @@ export function PriceChart({ candles, analysis, cone, interval, pricePrecision }
       cone: coneSeries,
       bullish: chart.addSeries(LineSeries, { ...projectionOptions, color: COLORS.up }),
       bearish: chart.addSeries(LineSeries, { ...projectionOptions, color: COLORS.down }),
+      average: chart.addSeries(LineSeries, {
+        color: COLORS.average,
+        lineWidth: 2,
+        priceLineVisible: false,
+        crosshairMarkerVisible: false,
+        title: `TB ${AVERAGE_WEEKS} tuần`,
+      }),
       markers: createSeriesMarkers(candleSeries, []),
       resistance: null,
       support: null,
@@ -185,7 +207,7 @@ export function PriceChart({ candles, analysis, cone, interval, pricePrecision }
     const handles = handlesRef.current;
     if (!handles) return;
     const priceFormat = { type: 'price', precision: pricePrecision, minMove: 10 ** -pricePrecision } as const;
-    for (const series of [handles.candles, handles.cone, handles.bullish, handles.bearish]) {
+    for (const series of [handles.candles, handles.cone, handles.bullish, handles.bearish, handles.average]) {
       series.applyOptions({ priceFormat });
     }
   }, [pricePrecision, interval, timeOffset]);
@@ -220,16 +242,15 @@ export function PriceChart({ candles, analysis, cone, interval, pricePrecision }
     const futureTime = (offset: number) => chartTime(advanceTime(lastTime, interval, offset));
     handles.cone.setData(cone?.map(({ offset, p50, p80 }) => ({ time: futureTime(offset), p50, p80 })) ?? []);
     for (const direction of ['bullish', 'bearish'] as const) {
-      const projection = analysis.projections.find((item) => item.direction === direction);
+      const projection = showForecast && analysis.projections.find((item) => item.direction === direction);
       const verb = direction === 'bullish' ? 'tăng' : 'giảm';
       handles[direction].applyOptions({
         title: analysis.trend === 'sideways' ? `Kịch bản ${verb}` : `Dự đoán ${verb}`,
       });
       handles[direction].setData(
-        projection?.path.map(({ offset, price }) => ({
-          time: futureTime(offset),
-          value: price,
-        })) ?? [],
+        projection
+          ? projection.path.map(({ offset, price }) => ({ time: futureTime(offset), value: price }))
+          : [],
       );
     }
 
@@ -239,7 +260,16 @@ export function PriceChart({ candles, analysis, cone, interval, pricePrecision }
         to: candles.length + projectionBars + LABEL_MARGIN_BARS,
       });
     }
-  }, [candles, analysis, cone, interval, projectionBars, timeOffset]);
+  }, [candles, analysis, cone, interval, projectionBars, timeOffset, showForecast]);
+
+  const firstTime = candles[0].time;
+  useEffect(() => {
+    // Tuần mở vào thứ Hai nên trùng với một nến ngày hoặc tuần, còn nến tháng thì không có mốc trùng.
+    const points = interval === '1M' ? [] : average.filter(({ time }) => time >= firstTime);
+    handlesRef.current?.average.setData(
+      points.map(({ time, value }) => ({ time: (time + timeOffset) as UTCTimestamp, value })),
+    );
+  }, [average, interval, firstTime, timeOffset]);
 
   useEffect(() => {
     const handles = handlesRef.current;

@@ -1,21 +1,27 @@
 import { useMemo } from 'react';
+import { AVERAGE_WEEKS, movingAverage } from '../analysis/longTerm';
 import { analyzeMarketStructure } from '../analysis/marketStructure';
 import { buildCone, candleVolatility } from '../analysis/volatilityCone';
 import { INTERVAL_SPECS } from '../config/intervals';
+import type { Mode } from '../config/modes';
 import { useKlines } from '../hooks/useKlines';
 import { useTrackRecord } from '../hooks/useTrackRecord';
+import { useWeeklyHistory } from '../hooks/useWeeklyHistory';
 import type { Interval } from '../types/market';
 import { AnalysisPanel } from './AnalysisPanel';
 import { ConnectionBadge } from './ConnectionBadge';
+import { LongTermPanel } from './LongTermPanel';
 import { PriceChart } from './PriceChart';
 
 interface MarketViewProps {
+  mode: Mode;
   symbol: string;
   interval: Interval;
   swingWindow: number;
 }
 
-export function MarketView({ symbol, interval, swingWindow }: MarketViewProps) {
+export function MarketView({ mode, symbol, interval, swingWindow }: MarketViewProps) {
+  const longTerm = mode === 'long';
   const { projectionBars } = INTERVAL_SPECS[interval];
   const { candles, pricePrecision, status, error } = useKlines(symbol, interval);
   const analysis = useMemo(
@@ -28,7 +34,13 @@ export function MarketView({ symbol, interval, swingWindow }: MarketViewProps) {
     const volatility = candleVolatility(candles.filter((candle) => candle.closed));
     return last && volatility !== null ? buildCone(last.close, volatility, projectionBars) : null;
   }, [candles, projectionBars]);
-  const trackRecord = useTrackRecord(symbol, interval, swingWindow, projectionBars, candles.length > 0);
+  const trackRecord = useTrackRecord(symbol, interval, swingWindow, projectionBars, !longTerm && candles.length > 0);
+  const weeks = useWeeklyHistory(symbol, longTerm && candles.length > 0);
+  // Chỉ tính trên tuần đã đóng, để mốc không nhảy theo giá đang chạy.
+  const average = useMemo(
+    () => movingAverage(weeks?.filter((candle) => candle.closed) ?? [], AVERAGE_WEEKS),
+    [weeks],
+  );
 
   if (!analysis) {
     return (
@@ -59,6 +71,8 @@ export function MarketView({ symbol, interval, swingWindow }: MarketViewProps) {
           cone={cone}
           interval={interval}
           pricePrecision={pricePrecision}
+          average={average}
+          showForecast={!longTerm}
         />
       </section>
       <aside className="border-t border-line bg-panel lg:w-80 lg:overflow-y-auto lg:border-t-0 lg:border-l">
@@ -68,14 +82,27 @@ export function MarketView({ symbol, interval, swingWindow }: MarketViewProps) {
           </h1>
           <ConnectionBadge status={status} />
         </div>
-        <AnalysisPanel
-          analysis={analysis}
-          cone={cone}
-          trackRecord={trackRecord}
-          candles={candles}
-          interval={interval}
-          pricePrecision={pricePrecision}
-        />
+        {longTerm ? (
+          <LongTermPanel
+            symbol={symbol}
+            analysis={analysis}
+            cone={cone}
+            candles={candles}
+            weeks={weeks}
+            average={average}
+            interval={interval}
+            pricePrecision={pricePrecision}
+          />
+        ) : (
+          <AnalysisPanel
+            analysis={analysis}
+            cone={cone}
+            trackRecord={trackRecord}
+            candles={candles}
+            interval={interval}
+            pricePrecision={pricePrecision}
+          />
+        )}
       </aside>
     </main>
   );

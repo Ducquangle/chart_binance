@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react';
 import type { MarketAnalysis, Projection, Trend } from '../analysis/marketStructure';
-import type { ConePoint, PriceRange } from '../analysis/volatilityCone';
+import type { ConePoint } from '../analysis/volatilityCone';
 import { INTERVAL_SPECS } from '../config/intervals';
 import { MIN_SAMPLES, type TrackRecordState } from '../hooks/useTrackRecord';
 import type { Candle, Interval } from '../types/market';
 import { formatPercent, formatPrice } from '../utils/format';
+import { Block, Disclaimer, LevelsBlock, PriceBlock, RangeBlock } from './panelParts';
 import { TradePlanCard } from './TradePlanCard';
 
 const TREND: Record<Trend, { label: string; structure: string; color: string }> = {
@@ -81,15 +81,6 @@ function DirectionRecord({ record }: { record: TrackRecordState }) {
   );
 }
 
-function Block({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="border-b border-line px-4 py-3">
-      <h2 className="mb-1 text-xs text-muted">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
 export function AnalysisPanel({
   analysis,
   cone,
@@ -98,50 +89,13 @@ export function AnalysisPanel({
   interval,
   pricePrecision,
 }: AnalysisPanelProps) {
-  const { price, trend, resistance, support, projections, swings, structureBroken, insufficientData } = analysis;
-  const previousClose = candles.at(-2)?.close ?? price;
-  const change = price / previousClose - 1;
+  const { price, trend, projections, swings, structureBroken, insufficientData } = analysis;
   const recentSwings = swings.filter((swing) => swing.label).slice(-6);
   const money = (value: number) => formatPrice(value, pricePrecision);
 
-  const emptyLevel = (kind: 'high' | 'low', text: string) =>
-    swings.some((swing) => swing.kind === kind) ? text : 'Chưa xác nhận được mốc nào';
-
-  const levelRow = (label: string, level: number | null, color: string, empty: string) => (
-    <div className="flex items-baseline justify-between gap-3 py-0.5 text-sm">
-      <span>{label}</span>
-      {level === null ? (
-        <span className="text-right text-xs text-muted">{empty}</span>
-      ) : (
-        <span className="tabular-nums">
-          <span className={`font-semibold ${color}`}>{money(level)}</span>{' '}
-          <span className="text-xs text-muted">{formatPercent(level / price - 1)}</span>
-        </span>
-      )}
-    </div>
-  );
-
-  const finalRange = cone?.at(-1);
-  const rangeRow = (label: string, swatch: string, range: PriceRange) => (
-    <div className="flex items-baseline justify-between gap-3 py-0.5 text-sm">
-      <span className="flex items-center gap-2">
-        <span className={`size-3 rounded-sm ${swatch}`} />
-        {label}
-      </span>
-      <span className="text-right font-semibold tabular-nums">
-        {money(range.lower)} – {money(range.upper)}
-      </span>
-    </div>
-  );
-
   return (
     <div>
-      <Block title="Giá hiện tại">
-        <p className="text-2xl font-semibold tabular-nums">{money(price)}</p>
-        <p className={`text-sm tabular-nums ${change >= 0 ? 'text-up' : 'text-down'}`}>
-          {formatPercent(change)} <span className="text-muted">so với nến trước</span>
-        </p>
-      </Block>
+      <PriceBlock candles={candles} pricePrecision={pricePrecision} />
 
       <Block title="Xu hướng hiện tại">
         <p className={`text-lg font-semibold ${TREND[trend].color}`}>{TREND[trend].label}</p>
@@ -185,22 +139,9 @@ export function AnalysisPanel({
         <TradePlanCard analysis={analysis} record={trackRecord} pricePrecision={pricePrecision} />
       </Block>
 
-      <Block title="Mốc giá gần nhất">
-        {levelRow('Kháng cự', resistance, 'text-down', emptyLevel('high', 'Giá trên mọi đỉnh đã ghi nhận'))}
-        {levelRow('Hỗ trợ', support, 'text-up', emptyLevel('low', 'Giá dưới mọi đáy đã ghi nhận'))}
-      </Block>
+      <LevelsBlock analysis={analysis} pricePrecision={pricePrecision} />
 
-      <Block title={`Vùng giá dự kiến sau ${INTERVAL_SPECS[interval].horizon}`}>
-        {finalRange ? (
-          <>
-            {rangeRow('50%', 'bg-cone/60', finalRange.p50)}
-            {rangeRow('80%', 'bg-cone/25', finalRange.p80)}
-            <p className="mt-1 text-xs text-muted">Tính từ độ biến động gần đây, không đoán hướng tăng hay giảm.</p>
-          </>
-        ) : (
-          <p className="text-sm text-muted">Chưa đủ dữ liệu để ước tính.</p>
-        )}
-      </Block>
+      <RangeBlock cone={cone} interval={interval} pricePrecision={pricePrecision} />
 
       <Block title="Độ chính xác của vùng giá trên cặp này">
         <TrackRecordBlock record={trackRecord} />
@@ -221,10 +162,7 @@ export function AnalysisPanel({
         </Block>
       )}
 
-      <p className="px-4 py-3 text-xs leading-relaxed text-muted">
-        Miễn trừ trách nhiệm: kết quả do thuật toán tự động tạo ra, chỉ mang tính tham khảo kỹ thuật và không phải
-        lời khuyên đầu tư.
-      </p>
+      <Disclaimer />
     </div>
   );
 }
