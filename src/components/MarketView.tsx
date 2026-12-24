@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { AVERAGE_WEEKS, movingAverage } from '../analysis/longTerm';
+import { AVERAGE_WEEKS, buildLongForecast, movingAverage } from '../analysis/longTerm';
 import { analyzeMarketStructure } from '../analysis/marketStructure';
 import { buildCone, candleVolatility } from '../analysis/volatilityCone';
-import { INTERVAL_SPECS } from '../config/intervals';
+import { INTERVAL_SPECS, advanceTime } from '../config/intervals';
 import type { Mode } from '../config/modes';
 import { useKlines } from '../hooks/useKlines';
 import { useTrackRecord } from '../hooks/useTrackRecord';
@@ -12,6 +12,8 @@ import { AnalysisPanel } from './AnalysisPanel';
 import { ConnectionBadge } from './ConnectionBadge';
 import { LongTermPanel } from './LongTermPanel';
 import { PriceChart } from './PriceChart';
+
+const WEEK_SECONDS = 604_800;
 
 interface MarketViewProps {
   mode: Mode;
@@ -37,10 +39,21 @@ export function MarketView({ mode, symbol, interval, swingWindow }: MarketViewPr
   const trackRecord = useTrackRecord(symbol, interval, swingWindow, projectionBars, !longTerm && candles.length > 0);
   const weeks = useWeeklyHistory(symbol, longTerm && candles.length > 0);
   // Chỉ tính trên tuần đã đóng, để mốc không nhảy theo giá đang chạy.
-  const average = useMemo(
-    () => movingAverage(weeks?.filter((candle) => candle.closed) ?? [], AVERAGE_WEEKS),
-    [weeks],
-  );
+  const closedWeeks = useMemo(() => weeks?.filter((candle) => candle.closed) ?? [], [weeks]);
+  const average = useMemo(() => movingAverage(closedWeeks, AVERAGE_WEEKS), [closedWeeks]);
+  const longForecast = useMemo(() => {
+    const last = candles.at(-1);
+    if (!last) return null;
+    const weeksAhead = Array.from(
+      { length: projectionBars + 1 },
+      (_, offset) => (advanceTime(last.time, interval, offset) - last.time) / WEEK_SECONDS,
+    );
+    return buildLongForecast(
+      closedWeeks.map((candle) => candle.close),
+      last.close,
+      weeksAhead,
+    );
+  }, [candles, closedWeeks, interval, projectionBars]);
 
   if (!analysis) {
     return (
@@ -73,6 +86,7 @@ export function MarketView({ mode, symbol, interval, swingWindow }: MarketViewPr
           pricePrecision={pricePrecision}
           average={average}
           showForecast={!longTerm}
+          longForecast={longForecast}
         />
       </section>
       <aside className="border-t border-line bg-panel lg:w-80 lg:overflow-y-auto lg:border-t-0 lg:border-l">
@@ -90,6 +104,7 @@ export function MarketView({ mode, symbol, interval, swingWindow }: MarketViewPr
             candles={candles}
             weeks={weeks}
             average={average}
+            forecast={longForecast}
             interval={interval}
             pricePrecision={pricePrecision}
           />

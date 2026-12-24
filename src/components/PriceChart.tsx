@@ -19,7 +19,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import { useEffect, useRef, useState } from 'react';
-import { AVERAGE_WEEKS, type AveragePoint } from '../analysis/longTerm';
+import { AVERAGE_WEEKS, type AveragePoint, type ForecastPoint } from '../analysis/longTerm';
 import type { MarketAnalysis, SwingPoint } from '../analysis/marketStructure';
 import type { ConePoint } from '../analysis/volatilityCone';
 import { INTERVAL_SPECS, advanceTime } from '../config/intervals';
@@ -37,6 +37,7 @@ const COLORS = {
   upVolume: 'rgba(14, 203, 129, 0.45)',
   downVolume: 'rgba(246, 70, 93, 0.45)',
   average: '#f0b90b',
+  longForecast: '#c084fc',
 };
 
 const INITIAL_VISIBLE_BARS = 120;
@@ -44,6 +45,10 @@ const INITIAL_VISIBLE_BARS = 120;
 const MIN_VISIBLE_BARS = 20;
 /** Khoảng trống bên phải để nhãn giá không che đoạn cuối của đường dự đoán. */
 const LABEL_MARGIN_BARS = 14;
+/** Màn hình điện thoại: nhãn chữ sẽ che hết phần dự đoán, nên chỉ giữ nhãn giá có màu và hiện ít nến hơn. */
+const COMPACT_QUERY = '(max-width: 639px)';
+const COMPACT_VISIBLE_BARS = 50;
+const COMPACT_MARGIN_BARS = 2;
 
 /**
  * Thư viện luôn hiển thị theo UTC, nên dịch timestamp để trục hiện giờ địa phương.
@@ -61,6 +66,8 @@ interface PriceChartProps {
   average: AveragePoint[];
   /** Đường dự đoán hướng chỉ dành cho ngắn hạn. */
   showForecast: boolean;
+  /** Đường dự đoán dài hạn; null thì không vẽ. */
+  longForecast: ForecastPoint[] | null;
 }
 
 interface ChartHandles {
@@ -71,6 +78,7 @@ interface ChartHandles {
   bullish: ISeriesApi<'Line'>;
   bearish: ISeriesApi<'Line'>;
   average: ISeriesApi<'Line'>;
+  longForecast: ISeriesApi<'Line'>;
   markers: ISeriesMarkersPluginApi<Time>;
   resistance: IPriceLine | null;
   support: IPriceLine | null;
@@ -99,10 +107,12 @@ export function PriceChart({
   pricePrecision,
   average,
   showForecast,
+  longForecast,
 }: PriceChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const handlesRef = useRef<ChartHandles | null>(null);
   const levelsRef = useRef<number[]>([]);
+  const [compact] = useState(() => window.matchMedia(COMPACT_QUERY).matches);
   const [hoveredTime, setHoveredTime] = useState<number | null>(null);
 
   const { intraday, logScale, projectionBars } = INTERVAL_SPECS[interval];
@@ -180,12 +190,17 @@ export function PriceChart({
       cone: coneSeries,
       bullish: chart.addSeries(LineSeries, { ...projectionOptions, color: COLORS.up }),
       bearish: chart.addSeries(LineSeries, { ...projectionOptions, color: COLORS.down }),
+      longForecast: chart.addSeries(LineSeries, {
+        ...projectionOptions,
+        color: COLORS.longForecast,
+        title: compact ? '' : 'Dự đoán dài hạn',
+      }),
       average: chart.addSeries(LineSeries, {
         color: COLORS.average,
         lineWidth: 2,
         priceLineVisible: false,
         crosshairMarkerVisible: false,
-        title: `TB ${AVERAGE_WEEKS} tuần`,
+        title: compact ? '' : `TB ${AVERAGE_WEEKS} tuần`,
       }),
       markers: createSeriesMarkers(candleSeries, []),
       resistance: null,
@@ -201,13 +216,14 @@ export function PriceChart({
       handlesRef.current = null;
       chart.remove();
     };
-  }, [intraday, logScale, timeOffset]);
+  }, [intraday, logScale, timeOffset, compact]);
 
   useEffect(() => {
     const handles = handlesRef.current;
     if (!handles) return;
     const priceFormat = { type: 'price', precision: pricePrecision, minMove: 10 ** -pricePrecision } as const;
-    for (const series of [handles.candles, handles.cone, handles.bullish, handles.bearish, handles.average]) {
+    const { bullish, bearish, average, longForecast } = handles;
+    for (const series of [handles.candles, handles.cone, bullish, bearish, average, longForecast]) {
       series.applyOptions({ priceFormat });
     }
   }, [pricePrecision, interval, timeOffset]);
@@ -244,9 +260,8 @@ export function PriceChart({
     for (const direction of ['bullish', 'bearish'] as const) {
       const projection = showForecast && analysis.projections.find((item) => item.direction === direction);
       const verb = direction === 'bullish' ? 'tăng' : 'giảm';
-      handles[direction].applyOptions({
-        title: analysis.trend === 'sideways' ? `Kịch bản ${verb}` : `Dự đoán ${verb}`,
-      });
+      const title = analysis.trend === 'sideways' ? `Kịch bản ${verb}` : `Dự đoán ${verb}`;
+      handles[direction].applyOptions({ title: compact ? '' : title });
       handles[direction].setData(
         projection
           ? projection.path.map(({ offset, price }) => ({ time: futureTime(offset), value: price }))
@@ -254,13 +269,20 @@ export function PriceChart({
       );
     }
 
+    handles.longForecast.setData(
+      longForecast?.map(({ offset, price }) => ({ time: futureTime(offset), value: price })) ?? [],
+    );
+
     if (drawn.length === 0) {
       handles.chart.timeScale().setVisibleLogicalRange({
-        from: Math.max(candles.length - INITIAL_VISIBLE_BARS, Math.min(-2, candles.length - MIN_VISIBLE_BARS)),
-        to: candles.length + projectionBars + LABEL_MARGIN_BARS,
+        from: Math.max(
+          candles.length - (compact ? COMPACT_VISIBLE_BARS : INITIAL_VISIBLE_BARS),
+          Math.min(-2, candles.length - MIN_VISIBLE_BARS),
+        ),
+        to: candles.length + projectionBars + (compact ? COMPACT_MARGIN_BARS : LABEL_MARGIN_BARS),
       });
     }
-  }, [candles, analysis, cone, interval, projectionBars, timeOffset, showForecast]);
+  }, [candles, analysis, cone, interval, projectionBars, timeOffset, showForecast, longForecast, compact]);
 
   const firstTime = candles[0].time;
   useEffect(() => {
@@ -290,13 +312,13 @@ export function PriceChart({
           : handles.candles.createPriceLine({
               price,
               color,
-              title,
+              title: compact ? '' : title,
               lineWidth: 1,
               lineStyle: LineStyle.LargeDashed,
               axisLabelVisible: true,
             });
     }
-  }, [analysis.resistance, analysis.support, interval, timeOffset]);
+  }, [analysis.resistance, analysis.support, interval, timeOffset, compact]);
 
   const shown = candles.find((candle) => candle.time === hoveredTime) ?? candles[candles.length - 1];
   const color = shown.close >= shown.open ? 'text-up' : 'text-down';

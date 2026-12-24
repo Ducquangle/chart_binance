@@ -106,3 +106,31 @@ export function measureTrendRule(closes: number[], length = AVERAGE_WEEKS): Tren
   const summarize = ({ value, drawdown }: ReturnType<typeof track>): Growth => ({ multiple: value, drawdown });
   return { weeks, rule: summarize(rule), hold: summarize(hold) };
 }
+
+/** Ít tuần hơn mức này thì tốc độ tăng lịch sử gần như chỉ phản ánh đợt sóng lúc niêm yết. */
+export const MIN_FORECAST_WEEKS = 60;
+/**
+ * Chỉ lấy một nửa tốc độ tăng lịch sử, vì quá khứ hiếm khi lặp lại trọn vẹn. Trong các cách đã thử ở
+ * research/long-forecast.ts, đây là cách có sai số thấp ổn định nhất, dù vẫn không hơn "giá đứng yên".
+ */
+const DRIFT_SHARE = 0.5;
+
+/** Log-return dự đoán cho mỗi tuần, từ giá đóng đầu tiên và giá đóng cách đó `weeks` tuần. */
+export function weeklyDrift(first: number, last: number, weeks: number): number {
+  return (Math.log(last / first) / weeks) * DRIFT_SHARE;
+}
+
+export interface ForecastPoint {
+  offset: number;
+  price: number;
+}
+
+/**
+ * Đường dự đoán dài hạn, bắt đầu từ giá hiện tại.
+ * `weeksAhead[k]` là khoảng cách tính bằng tuần tới nến thứ k trong tương lai.
+ */
+export function buildLongForecast(closes: number[], price: number, weeksAhead: number[]): ForecastPoint[] | null {
+  if (closes.length <= MIN_FORECAST_WEEKS) return null;
+  const drift = weeklyDrift(closes[0], closes[closes.length - 1], closes.length - 1);
+  return weeksAhead.map((weeks, offset) => ({ offset, price: price * Math.exp(drift * weeks) }));
+}

@@ -30,7 +30,8 @@ async def bitcoin(browser):
     await page.get_by_text("Mua rồi giữ nguyên").wait_for()
     text = await panel(page)
     assert "BTCUSDT 1 tuần" in text and "chưa đủ dữ liệu" not in text, text
-    assert "Chờ bán" not in text and "Dự đoán" not in text, text
+    assert "Chờ bán" not in text and "Nghiêng về" not in text, text
+    assert "Dự đoán dài hạn: giá sau 24 tuần" in text and "không chính xác hơn" in text, text
     assert "BTC và ETH từng mất" in text, text
     names = await page.get_by_role("group", name="Khung thời gian").inner_text()
     assert names.split() == "1d 1 tuần 1 tháng".split(), names
@@ -82,6 +83,11 @@ async def phone(browser):
     assert not await page.evaluate("document.documentElement.scrollWidth > innerWidth")
     await page.wait_for_timeout(800)
     await page.screenshot(path=f"{OUT}/long-phone.png", full_page=True)
+    await page.get_by_role("button", name="Ngắn hạn").click()
+    await page.get_by_text("Gợi ý giá vào lệnh").wait_for()
+    await page.wait_for_timeout(800)
+    await page.screenshot(path=f"{OUT}/short-phone.png")
+    assert not page.errors, page.errors
     print("phone OK")
 
 

@@ -41,7 +41,7 @@ npm run preview   # xem thử bản production
 ## Hai chế độ
 
 - **Ngắn hạn:** mọi khung thời gian, dự đoán hướng và gợi ý giá vào lệnh cả hai chiều mua/bán.
-- **Spot dài hạn:** khung 1d, 1 tuần, 1 tháng, dành cho người mua rồi giữ. Không có lệnh bán khống và không dự đoán hướng. Thay vào đó là xu hướng theo trung bình 40 tuần, kết quả nếu trước đây mua rồi giữ 1, 2, 4 năm (mua một lần hoặc mua đều mỗi tuần), và khoảng cách tới đỉnh cao nhất.
+- **Spot dài hạn:** khung 1d, 1 tuần, 1 tháng, dành cho người mua rồi giữ. Không có lệnh bán khống. Có đường dự đoán dài hạn màu tím, xu hướng theo trung bình 40 tuần, kết quả nếu trước đây mua rồi giữ 1, 2, 4 năm (mua một lần hoặc mua đều mỗi tuần), và khoảng cách tới đỉnh cao nhất.
 
 ## Khung thời gian
 
@@ -95,6 +95,12 @@ node research/long-horizon.ts # kiểm tra nón ở khung tuần và tháng
 - **Mua đều mỗi tuần** làm lần tệ nhất đỡ tệ hơn, đổi lại mức lãi giữa thấp hơn với BTC và ETH.
 - **Trung bình 40 tuần** (giữ khi tuần đóng trên, đứng ngoài khi đóng dưới): vốn sụt ít hơn giữ nguyên ở mọi độ dài đã thử, từ 20 đến 60 tuần. Lời hơn thì không chắc: ETH với 50 và 60 tuần kém hơn giữ nguyên, và chỉ 17% số coin khác có lãi khi theo quy tắc.
 - Các khoảng giữ chồng lên nhau và BTC, ETH chỉ trải qua vài chu kỳ, nên đây không phải xác suất cho tương lai.
+
+### Đường dự đoán dài hạn (màu tím)
+
+Đường này đi tiếp từ giá hiện tại với **một nửa tốc độ tăng/giảm trung bình** kể từ khi coin lên Binance. `research/long-forecast.ts` so 8 cách vẽ trên 538 coin, trước 4, 24 và 52 tuần. Không cách nào hơn rõ rệt so với "giá đứng yên". Cách được chọn có sai số thấp ổn định nhất, bằng 0,97 đến 1,05 lần sai số của "đứng yên" tùy nhóm coin và khoảng thời gian.
+
+Trước 24 tuần, đường này đúng hướng 44% (±21) với BTC và ETH, 60% (±11) với các coin khác đang giao dịch. Con số 60% không phải là giỏi: 71% số lần các coin đó giảm giá, nên luôn đoán "giảm" còn đúng nhiều hơn.
 
 Các script này cần Node.js 22.18 trở lên để chạy thẳng TypeScript.
 

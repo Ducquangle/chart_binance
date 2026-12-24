@@ -1,16 +1,19 @@
 import { useMemo } from 'react';
 import {
   AVERAGE_WEEKS,
+  MIN_FORECAST_WEEKS,
   holdingStats,
   lumpReturn,
   measureTrendRule,
   regularReturn,
   type AveragePoint,
+  type ForecastPoint,
   type Growth,
   type HoldingStats,
 } from '../analysis/longTerm';
 import type { MarketAnalysis } from '../analysis/marketStructure';
 import type { ConePoint } from '../analysis/volatilityCone';
+import { INTERVAL_SPECS } from '../config/intervals';
 import type { Candle, Interval } from '../types/market';
 import { formatPercent, formatPrice } from '../utils/format';
 import { Block, Disclaimer, LevelsBlock, PriceBlock, RangeBlock } from './panelParts';
@@ -33,8 +36,39 @@ interface LongTermPanelProps {
   /** null khi chưa tải xong. */
   weeks: Candle[] | null;
   average: AveragePoint[];
+  /** null khi lịch sử quá ngắn. */
+  forecast: ForecastPoint[] | null;
   interval: Interval;
   pricePrecision: number;
+}
+
+function ForecastBlock({ forecast, price, interval, pricePrecision }: {
+  forecast: ForecastPoint[] | null;
+  price: number;
+  interval: Interval;
+  pricePrecision: number;
+}) {
+  const target = forecast?.at(-1)?.price;
+  return (
+    <Block title={`Dự đoán dài hạn: giá sau ${INTERVAL_SPECS[interval].horizon}`}>
+      {target === undefined ? (
+        <p className="text-sm text-muted">Cặp này cần hơn {MIN_FORECAST_WEEKS} tuần giao dịch mới vẽ được đường dự đoán.</p>
+      ) : (
+        <>
+          <p className="flex items-baseline gap-2 text-lg font-semibold tabular-nums text-forecast">
+            <span aria-hidden="true" className="w-5 self-center border-t-3 border-dashed border-forecast" />
+            {formatPrice(target, pricePrecision)}
+            <span className="text-sm font-normal text-muted">{formatPercent(target / price - 1)}</span>
+          </p>
+          <p className="text-sm text-muted">Đi tiếp với một nửa tốc độ tăng/giảm trung bình từ khi lên Binance.</p>
+          <p className="mt-2 rounded border border-accent/40 bg-accent/10 px-2 py-1.5 text-xs text-accent">
+            Thử trên hơn 500 coin, đường này không chính xác hơn việc đoán giá đứng yên. Đừng mua hay bán chỉ vì nó; vùng
+            giá màu xanh đáng tin hơn.
+          </p>
+        </>
+      )}
+    </Block>
+  );
 }
 
 function PeakBlock({ weeks, price, pricePrecision }: { weeks: Candle[]; price: number; pricePrecision: number }) {
@@ -190,13 +224,14 @@ function RiskNote({ symbol }: { symbol: string }) {
 }
 
 export function LongTermPanel(props: LongTermPanelProps) {
-  const { symbol, analysis, cone, candles, weeks, average, interval, pricePrecision } = props;
+  const { symbol, analysis, cone, candles, weeks, average, forecast, interval, pricePrecision } = props;
   const { price } = analysis;
   return (
     <div>
       <PriceBlock candles={candles} pricePrecision={pricePrecision} />
       {weeks ? (
         <>
+          <ForecastBlock forecast={forecast} price={price} interval={interval} pricePrecision={pricePrecision} />
           <TrendBlock weeks={weeks} average={average} price={price} pricePrecision={pricePrecision} />
           <HoldingBlock weeks={weeks} />
           <RiskNote symbol={symbol} />

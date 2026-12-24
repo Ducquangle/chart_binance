@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Candle } from '../types/market';
-import { holdingStats, lumpReturn, measureTrendRule, movingAverage, regularReturn } from './longTerm';
+import { buildLongForecast, holdingStats, lumpReturn, measureTrendRule, movingAverage, regularReturn } from './longTerm';
 
 const WEEK = 604_800;
 const candles = (closes: number[]): Candle[] =>
@@ -59,5 +59,24 @@ describe('measureTrendRule', () => {
 
   it('trả về null khi quá ít lịch sử', () => {
     expect(measureTrendRule(Array(91).fill(1))).toBeNull();
+  });
+});
+
+describe('buildLongForecast', () => {
+  it('bắt đầu ở giá hiện tại và đi tiếp với một nửa tốc độ lịch sử', () => {
+    const closes = Array.from({ length: 101 }, (_, index) => 1.02 ** index);
+    const path = buildLongForecast(closes, 50, [0, 1, 24])!;
+    expect(path[0]).toEqual({ offset: 0, price: 50 });
+    expect(path[2].offset).toBe(2);
+    expect(path[2].price).toBeCloseTo(50 * 1.02 ** 12);
+  });
+
+  it('đi xuống khi coin giảm trong lịch sử', () => {
+    const closes = Array.from({ length: 101 }, (_, index) => 0.98 ** index);
+    expect(buildLongForecast(closes, 50, [0, 10])![1].price).toBeLessThan(50);
+  });
+
+  it('không dự đoán khi lịch sử quá ngắn', () => {
+    expect(buildLongForecast(Array(60).fill(1), 1, [0, 1])).toBeNull();
   });
 });
